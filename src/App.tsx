@@ -27,6 +27,21 @@ import {
 import Landing from "./Landing";
 import { Logo, Wave } from "./components";
 import { languages, shops, scenarios, scenarioIntents, publicOffer, type Phase } from "./scenarios";
+import AuthScreen from "./AuthScreen";
+import { BusinessPortal, CustomerPortal } from "./Portals";
+import {
+  clearSession,
+  readAccounts,
+  readConnections,
+  readSession,
+  saveAccount,
+  saveDeal,
+  writePendingDeal,
+  type Account,
+  type BusinessAccount,
+  type CustomerAccount,
+  type DealReceipt,
+} from "./authStore";
 
 type Setup = {
   seller: string;
@@ -305,10 +320,26 @@ function SetupModal({
   );
 }
 
-export default function App() {
-  const [page, setPage] = useState<"landing" | "counter">("landing");
+function CounterDemo({
+  account,
+  onConfigSaved,
+  onDealLocked,
+}: {
+  account: BusinessAccount;
+  onConfigSaved: (setup: Setup) => void;
+  onDealLocked: (deal: DealReceipt) => void;
+}) {
+  const [page, setPage] = useState<"landing" | "counter">("counter");
   const [setup, setSetup] = useState(false);
-  const [config, setConfig] = useState(initial);
+  const [config, setConfig] = useState<Setup>(() => ({
+    seller: account.sellerLanguage,
+    buyer: "Hindi",
+    shop: account.category,
+    offer: account.rules.offer,
+    cap: account.rules.discountCap,
+    policy: account.rules.policy,
+    audio: account.rules.audioMode,
+  }));
   const [phase, setPhase] = useState<Phase>("IDLE");
   const [scenario, setScenario] = useState(0);
   const [expanded, setExpanded] = useState(true);
@@ -319,6 +350,7 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
   const [micActive, setMicActive] = useState(false);
+  const [pendingDeal, setPendingDeal] = useState<DealReceipt | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const recognition = useRef<Recognition | null>(null);
   const current = scenarios[scenario];
@@ -374,6 +406,26 @@ export default function App() {
       window.speechSynthesis?.cancel();
     };
   }, []);
+  useEffect(() => {
+    const checkBuyerAcceptance = () => {
+      if (!pendingDeal) return;
+      try {
+        const acceptance = JSON.parse(localStorage.getItem("bazaarvoice.accepted-deal.v1") || "null") as { dealId?: string } | null;
+        if (acceptance?.dealId === pendingDeal.id) {
+          setConfirmations((current) => ({ ...current, buyer: true }));
+          setNotice("The connected customer confirmed Haan / Yes.");
+        }
+      } catch {
+        // A malformed optional cross-tab signal does not affect the manual demo confirmation.
+      }
+    };
+    window.addEventListener("storage", checkBuyerAcceptance);
+    window.addEventListener("bazaarvoice:buyer-accepted", checkBuyerAcceptance);
+    return () => {
+      window.removeEventListener("storage", checkBuyerAcceptance);
+      window.removeEventListener("bazaarvoice:buyer-accepted", checkBuyerAcceptance);
+    };
+  }, [pendingDeal]);
   useEffect(() => {
     document.body.style.overflow = setup || phase === "LOCKING_DEAL" ? "hidden" : "";
     return () => {
@@ -460,7 +512,33 @@ export default function App() {
   function lock() {
     clear();
     setConfirmations({ buyer: false, seller: false });
+    const linkedBuyer = readConnections().find((connection) => connection.shopCode === account.shopCode);
+    const demoBuyer = account.isDemo
+      ? readAccounts().find((candidate): candidate is CustomerAccount => candidate.role === "customer" && candidate.isDemo === true)
+      : undefined;
+    const deal: DealReceipt = {
+      id: `deal-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      shopCode: account.shopCode,
+      shopName: account.shopName,
+      ownerName: account.ownerName,
+      buyerName: linkedBuyer?.customerName || demoBuyer?.name || "Counter buyer",
+      buyerPhone: linkedBuyer?.customerPhone || demoBuyer?.phone || "",
+      buyerDialect: linkedBuyer?.dialect || demoBuyer?.dialect || config.buyer,
+      sellerLanguage: sellerLanguage,
+      originalPrice: LIST_PRICE,
+      finalPrice: price,
+      quantity,
+      discount,
+      policy: config.policy,
+      createdAt: new Date().toISOString(),
+    };
+    setPendingDeal(deal);
+    writePendingDeal(deal);
     setPhase("LOCKING_DEAL");
+  }
+  function commitDeal() {
+    if (pendingDeal) onDealLocked(pendingDeal);
+    setPhase("RECEIPT_SENT");
   }
   const summary = `BazaarVoice — DEMO RECEIPT\n${config.shop}\nFinal price / अंतिम कीमत: ${money(price)}\nQuantity / मात्रा: ${quantity}\nTotal / कुल: ${money(price * quantity)}\nDiscount / छूट: ${discount}%\nPolicy / नीति: ${config.policy}\nSeller language: ${config.seller} | Buyer language: ${config.buyer}\nदोनों पक्षों ने सौदे की पुष्टि की। / Both parties confirmed.\nDemo only — not a tax invoice.\nPolicy text is seller-provided; the Hindi labels are a static demo.`;
   function download() {
@@ -496,7 +574,7 @@ export default function App() {
                 setPhase("IDLE");
               }}
             />
-            <span className="demo-badge">INTERACTIVE FRONTEND DEMO</span>
+            <span className="demo-badge">{account.shopName} · {account.shopCode}</span>
             <button
               className="button outlined compact"
               onClick={() => {
@@ -856,7 +934,7 @@ export default function App() {
             )}
             <div className="counter-footnote">
               <LockKeyhole size={13} />
-              No account. No saved conversations. Browser microphone services may process audio if
+              Shop rules and receipts are stored in this browser for the frontend demo. Browser microphone services may process audio if
               you opt in.<span>{config.audio} · no actual audio routing</span>
             </div>
           </main>
@@ -870,6 +948,7 @@ export default function App() {
           onStart={(s) => {
             clear();
             setConfig(s);
+            onConfigSaved(s);
             setSellerLanguage(s.seller);
             setSetup(false);
             setPage("counter");
@@ -969,7 +1048,7 @@ export default function App() {
             <button
               className="button primary full"
               disabled={!confirmations.buyer || !confirmations.seller}
-              onClick={() => setPhase("RECEIPT_SENT")}
+              onClick={commitDeal}
             >
               <LockKeyhole size={18} />
               Lock deal & create demo receipt
@@ -983,3 +1062,58 @@ export default function App() {
     </>
   );
 }
+
+export default function App() {
+  const [account, setAccount] = useState<Account | null>(() => readSession());
+
+  function leavePortal() {
+    clearSession();
+    setAccount(null);
+  }
+
+  if (!account) return <AuthScreen onEnter={setAccount} />;
+
+  if (account.role === "customer") {
+    return <CustomerPortal account={account} onLogout={leavePortal} onSwitchRole={leavePortal} />;
+  }
+
+  const business = account as BusinessAccount;
+  function persistCounterSetup(setup: Setup) {
+    const updated: BusinessAccount = {
+      ...business,
+      sellerLanguage: setup.seller,
+      category: setup.shop,
+      rules: {
+        offer: setup.offer,
+        discountCap: setup.cap,
+        policy: setup.policy,
+        audioMode: setup.audio === "Dual-channel preview" ? "Dual-channel preview" : "Single-device demo",
+      },
+    };
+    saveAccount(updated);
+    setAccount(updated);
+  }
+
+  function persistDeal(deal: DealReceipt) {
+    saveDeal(deal);
+  }
+
+  return (
+    <BusinessPortal
+      key={business.id}
+      account={business}
+      onAccountChange={setAccount}
+      onLogout={leavePortal}
+      onSwitchRole={leavePortal}
+    >
+      <CounterDemo
+        key={business.id}
+        account={business}
+        onConfigSaved={persistCounterSetup}
+        onDealLocked={persistDeal}
+      />
+    </BusinessPortal>
+  );
+}
+
+
