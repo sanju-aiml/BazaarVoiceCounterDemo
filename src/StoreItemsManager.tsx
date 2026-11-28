@@ -59,7 +59,7 @@ function parseVoiceItem(account: BusinessAccount, transcript: string): StoreItem
   const marketPrice = Number(market[1]);
   const offerPrice = Number(offer[1]);
   const regularPrice = Number(regular?.[1] || marketPrice);
-  if (![marketPrice, regularPrice, offerPrice].every(Number.isFinite)) return null;
+  if (![marketPrice, regularPrice, offerPrice].every(Number.isFinite) || offerPrice > regularPrice) return null;
   return makeItem(account, {
     name: name.replace(/\s+/g, " "), category, unit, marketPrice, regularPrice, offerPrice,
     validity: "Today Only — Ends Tonight",
