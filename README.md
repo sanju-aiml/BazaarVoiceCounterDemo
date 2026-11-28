@@ -36,9 +36,11 @@ Demo credentials are pre-seeded in the browser. You can also create business or 
 
 ## Role flows
 
-- **Business portal:** Live Counter, Store Rules, and Deals & Receipts. The existing five scripted judge scenarios are available from Live Counter. A confirmed deal saves to this shop's ledger; the demo buyer can accept the pending deal from a customer session in another tab.
-- **Customer portal:** Connect to a counter, view public price and policy, use the microphone or sample objection, confirm a pending deal with **Haan / Yes**, and play or share receipts in the buyer wallet.
-- Store accounts, rules, active counter connections, and receipt summaries persist in this browser's `localStorage`.
+- **Business portal:** Live Counter, Store Rules, My Store Items, and Deals & Receipts. Add/edit items by form or browser speech recognition across eight Indian retail categories. Offer cards show market, regular, and offer rates, and seller caps are applied before a buyer price is shown.
+- **Offer sharing:** Demo broadcasts create dialect-specific in-app notifications and a customer phone preview with simulated sending/delivery states. The optional WhatsApp buttons open a user-reviewed `wa.me` message draft; they do not send messages in the background.
+- **Customer portal:** Connect to a counter, browse the public shelf, view price and exchange terms, use the microphone or sample objection, claim a live demo offer, confirm a pending deal with **Haan / Yes**, and play or share receipts in the buyer wallet.
+- **Deal completion:** Locking a confirmed deal saves it to both matching demo ledgers. The next **Simulate PhonePe / UPI payment received** action marks the receipt paid and plays a browser Telugu soundbox announcement. No payment is processed.
+- Store accounts, catalog items, rules, offer notifications, active counter connections, payment-demo status, and receipt summaries persist in this browser's `localStorage`. For a seller/customer cross-login demonstration, keep each role open in a separate tab.
 
 ## Demo boundaries
 
@@ -46,6 +48,7 @@ Demo credentials are pre-seeded in the browser. You can also create business or 
 - Translations, Tone Shield, and private sales suggestions are scripted examples. No AI service or translation engine is connected.
 - Browser speech recognition is optional and transcribes only. Browser speech synthesis provides sample playback when available. Browser speech services may process opted-in audio.
 - Single-device and dual-channel options are visual previews. There is no Bluetooth routing or private audio stream.
+- WhatsApp notifications, translation, AI coaching, UPI/PhonePe payment, and the soundbox announcement are demo simulations. WhatsApp is only opened with a pre-filled message when you explicitly click a customer action; there is no WhatsApp API or background delivery.
 - Receipt cards and the included sample receipt are demo records, not tax invoices or real purchases. WhatsApp sharing opens only when clicked.
 
 The local landing artwork is an original SVG at `public/market-counter.svg`; CSS gradients remain as a fallback. Reduced-motion preferences disable the decorative animations.
