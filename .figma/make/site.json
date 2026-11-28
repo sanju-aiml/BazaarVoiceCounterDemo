@@ -1,0 +1,10 @@
+{
+  "description": "A voice co-pilot for Indian retailers that translates counter conversations, offers private sales guidance, and helps buyers and sellers confirm deals.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

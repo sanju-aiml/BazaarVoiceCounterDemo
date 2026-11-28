@@ -1,0 +1,894 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  AudioLines,
+  Check,
+  CheckCheck,
+  ChevronDown,
+  Download,
+  Headphones,
+  Languages,
+  LockKeyhole,
+  Mic,
+  Pause,
+  Play,
+  RefreshCw,
+  Settings2,
+  ShieldCheck,
+  ShoppingBag,
+  Tag,
+  Volume2,
+  Wifi,
+  X,
+  AlertTriangle,
+  MessageCircle,
+} from "lucide-react";
+import Landing from "./Landing";
+import { Logo, Wave } from "./components";
+import { languages, shops, scenarios, scenarioIntents, publicOffer, type Phase } from "./scenarios";
+
+type Setup = {
+  seller: string;
+  buyer: string;
+  shop: string;
+  offer: string;
+  cap: number;
+  policy: string;
+  audio: string;
+};
+const initial: Setup = {
+  seller: "Telugu",
+  buyer: "Hindi",
+  shop: "Kirana/Bazaar",
+  offer: "10% off until tonight.",
+  cap: 15,
+  policy: "7-day exchange, no cash refund.",
+  audio: "Single-device demo",
+};
+const money = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+type SpeechResult = { results: { transcript: string }[][] };
+type Recognition = {
+  lang: string;
+  interimResults: boolean;
+  onresult: ((e: SpeechResult) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+declare global {
+  interface Window {
+    SpeechRecognition?: new () => Recognition;
+    webkitSpeechRecognition?: new () => Recognition;
+  }
+}
+const locales: Record<string, string> = {
+  Telugu: "te-IN",
+  Hindi: "hi-IN",
+  English: "en-IN",
+  Tamil: "ta-IN",
+  Kannada: "kn-IN",
+  Marathi: "mr-IN",
+};
+
+function SetupModal({
+  config,
+  onClose,
+  onStart,
+  active,
+}: {
+  config: Setup;
+  onClose: () => void;
+  onStart: (s: Setup) => void;
+  active: boolean;
+}) {
+  const [form, setForm] = useState(config);
+  const first = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    first.current?.focus();
+  }, []);
+  const update = <K extends keyof Setup>(key: K, value: Setup[K]) =>
+    setForm((s) => ({ ...s, [key]: value }));
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <section
+        className="modal setup-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="setup-title"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose();
+          if (e.key === "Tab") {
+            const nodes = e.currentTarget.querySelectorAll<HTMLElement>(
+              "button,select,input,textarea",
+            );
+            const start = nodes[0],
+              end = nodes[nodes.length - 1];
+            if (e.shiftKey && document.activeElement === start) {
+              e.preventDefault();
+              end.focus();
+            } else if (!e.shiftKey && document.activeElement === end) {
+              e.preventDefault();
+              start.focus();
+            }
+          }
+        }}
+      >
+        <button className="icon-button close-button" aria-label="Close setup" onClick={onClose}>
+          <X />
+        </button>
+        <span className="eyebrow orange">MAKE YOURSELF AT HOME</span>
+        <h2 id="setup-title">
+          Set up your counter<span className="orange">.</span>
+        </h2>
+        <p>A few details. A more natural conversation.</p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onStart(form);
+          }}
+        >
+          <div className="form-grid">
+            <label>
+              Seller language
+              <select
+                ref={first}
+                value={form.seller}
+                onChange={(e) => update("seller", e.target.value)}
+              >
+                {languages.map((l) => (
+                  <option key={l}>{l}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Buyer language
+              <select value={form.buyer} onChange={(e) => update("buyer", e.target.value)}>
+                {languages.map((l) => (
+                  <option key={l}>{l}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label>
+            Shop type
+            <select value={form.shop} onChange={(e) => update("shop", e.target.value)}>
+              {shops.map((l) => (
+                <option key={l}>{l}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Today's offer
+            <input
+              value={form.offer}
+              maxLength={120}
+              onChange={(e) => update("offer", e.target.value)}
+              required
+            />
+          </label>
+          <div className="private-setting">
+            <label>
+              <span>
+                <LockKeyhole size={14} /> Maximum discount <small>Seller only</small>
+              </span>
+              <div className="range-control">
+                <input
+                  type="range"
+                  min="0"
+                  max="30"
+                  value={form.cap}
+                  onChange={(e) => update("cap", +e.target.value)}
+                />
+                <output>{form.cap}%</output>
+              </div>
+            </label>
+            <small>Private demo suggestions will stay within this limit.</small>
+          </div>
+          <label>
+            Return or warranty policy
+            <textarea
+              value={form.policy}
+              onChange={(e) => update("policy", e.target.value)}
+              required
+              maxLength={200}
+              rows={2}
+            />
+          </label>
+          <fieldset>
+            <legend>Audio mode</legend>
+            <div className="audio-options">
+              {["Single-device demo", "Dual-channel preview"].map((mode) => (
+                <label className={form.audio === mode ? "selected" : ""} key={mode}>
+                  <input
+                    type="radio"
+                    name="audio"
+                    checked={form.audio === mode}
+                    onChange={() => update("audio", mode)}
+                  />
+                  <Headphones size={16} />
+                  {mode}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <p className="form-note">
+            Scripted translations & AI tips. Audio preview only — no Bluetooth routing or live
+            translation.
+          </p>
+          <button className="button primary full" type="submit">
+            {active ? "Save counter settings" : "Start counter demo"}
+            <ArrowRight size={18} />
+          </button>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+export default function App() {
+  const [page, setPage] = useState<"landing" | "counter">("landing");
+  const [setup, setSetup] = useState(false);
+  const [config, setConfig] = useState(initial);
+  const [phase, setPhase] = useState<Phase>("IDLE");
+  const [scenario, setScenario] = useState(0);
+  const [expanded, setExpanded] = useState(true);
+  const [sellerLanguage, setSellerLanguage] = useState(initial.seller);
+  const [confirmations, setConfirmations] = useState({ buyer: false, seller: false });
+  const [quantity, setQuantity] = useState(1);
+  const [liveText, setLiveText] = useState("");
+  const [notice, setNotice] = useState("");
+  const [online, setOnline] = useState(navigator.onLine);
+  const [micActive, setMicActive] = useState(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const recognition = useRef<Recognition | null>(null);
+  const current = scenarios[scenario];
+  const discount = Math.min(10, config.cap);
+  const price = Math.round(1200 * (1 - discount / 100));
+  const publicReady = ["SPEAKING_PUBLIC", "LOCKING_DEAL", "RECEIPT_SENT"].includes(phase);
+  const tipReady = [
+    "WHISPERING_TIP",
+    "LISTENING_SELLER",
+    "SPEAKING_PUBLIC",
+    "LOCKING_DEAL",
+    "RECEIPT_SENT",
+  ].includes(phase);
+  const publicMessage =
+    config.policy === initial.policy
+      ? publicOffer[config.buyer](money(price))
+      : config.buyer === "Hindi"
+        ? `आपके लिए खास कीमत ${money(price)}।`
+        : config.buyer === "Telugu"
+          ? `మీ కోసం ప్రత్యేక ధర ${money(price)}.`
+          : `Your special price: ${money(price)}.`;
+  const tip = `Offer ${money(price)}${discount ? ` (${discount}% off)` : " — the listed price"}. You’re within your ${config.cap}% discount limit.${config.cap >= 25 ? " You can also offer the ₹900 alternative." : " Or show a different product at ₹900; don’t discount this item to ₹900."}`;
+  function clear() {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    window.speechSynthesis?.cancel();
+    recognition.current?.stop();
+    setMicActive(false);
+  }
+  useEffect(() => {
+    const on = () => setOnline(navigator.onLine);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", on);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", on);
+      timers.current.forEach(clearTimeout);
+      recognition.current?.stop();
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
+  useEffect(() => {
+    document.body.style.overflow = setup || phase === "LOCKING_DEAL" ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [setup, phase]);
+  function run(index: number) {
+    clear();
+    setScenario(index);
+    setLiveText("");
+    setNotice("");
+    setConfirmations({ buyer: false, seller: false });
+    setPhase("LISTENING_BUYER");
+    const steps: [number, Phase][] = scenarios[index].uncertain
+      ? [[1700, "CLARIFYING_ERROR"]]
+      : index === 1
+        ? [
+            [1400, "LISTENING_SELLER"],
+            [3000, "SPEAKING_PUBLIC"],
+          ]
+        : index === 4
+          ? [
+              [1000, "TRANSLATING_PRIVATE"],
+              [2200, "SPEAKING_PUBLIC"],
+            ]
+          : [
+              [1800, "TRANSLATING_PRIVATE"],
+              [3400, "WHISPERING_TIP"],
+              [5800, "LISTENING_SELLER"],
+            ];
+    steps.forEach(([ms, next]) => timers.current.push(setTimeout(() => setPhase(next), ms)));
+  }
+  function speak(text: string, language = "English") {
+    if (!window.speechSynthesis) {
+      setNotice("Browser speech is unavailable. The full text is shown on screen.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = locales[language];
+    utterance.rate = 0.9;
+    utterance.onerror = () =>
+      setNotice("Sample audio could not play. Read the displayed text instead.");
+    window.speechSynthesis.speak(utterance);
+    setNotice("Playing demo audio using your browser. Voice availability varies by device.");
+  }
+  function listenLive() {
+    clear();
+    const Constructor = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Constructor) {
+      setNotice(
+        "Speech recognition is not available in this browser. Use any scripted scenario below.",
+      );
+      return;
+    }
+    const rec = new Constructor();
+    recognition.current = rec;
+    rec.lang = locales[config.buyer];
+    rec.interimResults = false;
+    rec.onresult = (e) => {
+      setLiveText(e.results[0][0].transcript);
+      setPhase("CLARIFYING_ERROR");
+      setNotice(
+        "Live transcription only — no live translation or automatic price extraction. Confirm the scripted offer separately.",
+      );
+    };
+    rec.onerror = () => {
+      setMicActive(false);
+      setPhase("IDLE");
+      setNotice("Microphone unavailable or permission declined. The scripted demo still works.");
+    };
+    rec.onend = () => setMicActive(false);
+    try {
+      rec.start();
+      setMicActive(true);
+      setPhase("LISTENING_BUYER");
+      setNotice(
+        "Microphone requested. Speak a short phrase; it is transcribed, not translated. Your browser may use its speech service.",
+      );
+    } catch {
+      setNotice("Could not start speech recognition. Please use the scenarios.");
+    }
+  }
+  function lock() {
+    clear();
+    setConfirmations({ buyer: false, seller: false });
+    setPhase("LOCKING_DEAL");
+  }
+  const summary = `BazaarVoice — DEMO RECEIPT\n${config.shop}\nFinal price / अंतिम कीमत: ${money(price)}\nQuantity / मात्रा: ${quantity}\nTotal / कुल: ${money(price * quantity)}\nDiscount / छूट: ${discount}%\nPolicy / नीति: ${config.policy}\nSeller language: ${config.seller} | Buyer language: ${config.buyer}\nदोनों पक्षों ने सौदे की पुष्टि की। / Both parties confirmed.\nDemo only — not a tax invoice.\nPolicy text is seller-provided; the Hindi labels are a static demo.`;
+  function download() {
+    const url = URL.createObjectURL(new Blob([summary], { type: "text/plain;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "BazaarVoice-demo-receipt.txt";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  const phaseLabels: Record<Phase, string> = {
+    IDLE: "Ready when you are",
+    LISTENING_BUYER: "Listening to the buyer",
+    TRANSLATING_PRIVATE: "Translating intent · demo",
+    WHISPERING_TIP: "Preparing your private tip · demo",
+    LISTENING_SELLER: "Your turn to respond",
+    SPEAKING_PUBLIC: "Public offer is ready",
+    CLARIFYING_ERROR: "Let’s make sure we heard right",
+    LOCKING_DEAL: "Confirming both sides",
+    RECEIPT_SENT: "Deal locked. Everyone understood.",
+  };
+  return (
+    <>
+      {page === "landing" ? (
+        <Landing onDemo={() => setSetup(true)} />
+      ) : (
+        <div className="counter-page">
+          <header className="counter-header wrap">
+            <Logo
+              onClick={() => {
+                clear();
+                setPage("landing");
+                setPhase("IDLE");
+              }}
+            />
+            <span className="demo-badge">INTERACTIVE FRONTEND DEMO</span>
+            <button
+              className="button outlined compact"
+              onClick={() => {
+                clear();
+                setSetup(true);
+              }}
+            >
+              <Settings2 size={16} /> Counter setup
+            </button>
+          </header>
+          <main className="wrap counter-main">
+            <div className="counter-title">
+              <div>
+                <button
+                  className="back-link"
+                  onClick={() => {
+                    clear();
+                    setPage("landing");
+                    setPhase("IDLE");
+                  }}
+                >
+                  <ArrowLeft size={14} /> Back to BazaarVoice
+                </button>
+                <h1>
+                  A good conversation starts here<span className="orange">.</span>
+                </h1>
+                <p>Two sides of the counter. One shared understanding.</p>
+              </div>
+              <span className="network">
+                <span className={`status-dot ${online ? "" : "offline"}`} />
+                {online ? "Online" : "Offline"} · simulator always available
+              </span>
+            </div>
+            <div
+              className={`phase-banner ${phase === "CLARIFYING_ERROR" ? "warning" : ""}`}
+              role="status"
+            >
+              <span>
+                {phase === "CLARIFYING_ERROR" ? (
+                  <AlertTriangle size={18} />
+                ) : (
+                  <AudioLines size={19} />
+                )}
+                <b>{phaseLabels[phase]}</b>
+              </span>
+              <small>Translation, suggestions & audio are demo features</small>
+            </div>
+            {phase === "RECEIPT_SENT" ? (
+              <section className="success-panel">
+                <span className="success-check">
+                  <CheckCheck size={46} />
+                </span>
+                <span className="eyebrow">BOTH SIDES CONFIRMED</span>
+                <h2>
+                  Good conversation.
+                  <br />
+                  <span className="serif">Great deal.</span>
+                </h2>
+                <div className="locked-pill">
+                  <ShieldCheck size={17} /> Deal locked
+                </div>
+                <strong className="success-total">{money(price * quantity)}</strong>
+                <p>
+                  {quantity} × {money(price)} · {discount}% discount
+                </p>
+                <p className="success-policy">{config.policy}</p>
+                <div className="receipt-actions">
+                  <button className="button primary" onClick={() => speak(summary)}>
+                    {" "}
+                    <Volume2 size={17} />
+                    Play sample receipt
+                  </button>
+                  <button className="button outlined" onClick={download}>
+                    <Download size={17} />
+                    Download receipt
+                  </button>
+                  <a
+                    className="button outlined"
+                    href={`https://wa.me/?text=${encodeURIComponent(summary)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <MessageCircle size={17} />
+                    WhatsApp · demo share
+                  </a>
+                </div>
+                <small>Bilingual English/Hindi text receipt · Not a tax invoice</small>
+                <button
+                  className="text-button new-demo"
+                  onClick={() => {
+                    setPhase("IDLE");
+                    setQuantity(1);
+                    setNotice("");
+                  }}
+                >
+                  Start another conversation <ArrowRight size={16} />
+                </button>
+              </section>
+            ) : (
+              <>
+                <div className="counter-grid">
+                  <section className="buyer-panel" aria-label="Buyer-facing panel">
+                    <div className="panel-label">
+                      <span>
+                        <ShoppingBag size={16} /> BUYER VIEW
+                      </span>
+                      <span className="language-label">
+                        <Languages size={15} />
+                        {config.buyer}
+                      </span>
+                    </div>
+                    <div className="buyer-listening">
+                      <span
+                        className={`status-dot ${phase === "LISTENING_BUYER" ? "pulse" : ""}`}
+                      />
+                      {phase === "LISTENING_BUYER"
+                        ? "Listening…"
+                        : phase === "CLARIFYING_ERROR"
+                          ? "Waiting for a clear confirmation"
+                          : publicReady
+                            ? "Your special offer"
+                            : "Welcome. Let’s find your best price."}
+                    </div>
+                    <div className="buyer-price">
+                      {publicReady && discount > 0 && <s>₹1,200</s>}
+                      <strong>{money(publicReady ? price : 1200)}</strong>
+                      <span>per item · inclusive demo price</span>
+                    </div>
+                    {publicReady && discount > 0 && (
+                      <span className="discount-pill">
+                        <Tag size={14} />
+                        {discount}% off · Save {money(1200 - price)}
+                      </span>
+                    )}
+                    <div className="public-message" lang={locales[config.buyer]}>
+                      {phase === "CLARIFYING_ERROR"
+                        ? "Please repeat or confirm the price before we continue."
+                        : publicReady
+                          ? publicMessage
+                          : "A good price. A clear conversation."}
+                    </div>
+                    <div className="buyer-terms">
+                      <div>
+                        <RefreshCw size={21} />
+                        <span>
+                          <b>Exchange & warranty</b>
+                          <small>{config.policy}</small>
+                        </span>
+                      </div>
+                      {publicReady && (
+                        <div>
+                          <Tag size={21} />
+                          <span>
+                            <b>Today’s store offer</b>
+                            <small>{config.offer} Final deal price shown above.</small>
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="buyer-bottom">
+                      <ShieldCheck size={16} />
+                      Only public prices and terms appear on this screen.
+                    </div>
+                  </section>
+                  <section className="seller-panel" aria-label="Private seller panel">
+                    <div className="panel-label">
+                      <span>
+                        <LockKeyhole size={15} /> SELLER COCKPIT
+                      </span>
+                      <span>
+                        {config.seller} · {config.shop}
+                      </span>
+                    </div>
+                    <div className="seller-private-rules">
+                      <ShieldCheck size={13} /> Private rules: max {config.cap}% off{" "}
+                      <span>Never shown to buyer</span>
+                    </div>
+                    <div className="seller-transcript">
+                      <span className="eyebrow">
+                        WHAT WE HEARD{" "}
+                        <small>· {liveText ? "LIVE TRANSCRIPT" : "SCRIPTED SAMPLE"}</small>
+                      </span>
+                      <p>
+                        {phase === "IDLE"
+                          ? "Tap “Listen” to try your first counter conversation."
+                          : liveText || current.transcript.split("₹1,080").join(money(price))}
+                      </p>
+                    </div>
+                    <div className="intent-card">
+                      <div>
+                        <span className="eyebrow">POLITE CUSTOMER INTENT · DEMO</span>
+                        {current.rude && phase !== "IDLE" && (
+                          <span className="tone-badge">
+                            <ShieldCheck size={12} />
+                            Tone Shield active
+                          </span>
+                        )}
+                      </div>
+                      <p>
+                        {phase === "IDLE"
+                          ? "A clear, respectful version of the customer’s meaning will appear here."
+                          : phase === "LISTENING_BUYER"
+                            ? "Listening for the complete thought…"
+                            : phase === "TRANSLATING_PRIVATE"
+                              ? "Finding a more thoughtful way to say it…"
+                              : liveText
+                                ? "Live translation is not available. Use a scripted scenario for a translated example."
+                                : scenarioIntents[sellerLanguage][scenario]
+                                    .split("₹1,080")
+                                    .join(money(price))
+                                    .split("10%")
+                                    .join(`${discount}%`)}
+                      </p>
+                      <div className="language-chips" aria-label="Intent language">
+                        {[...new Set([config.seller, "Hindi", "English"])].map((l) => (
+                          <button
+                            key={l}
+                            className={sellerLanguage === l ? "active" : ""}
+                            onClick={() => setSellerLanguage(l)}
+                          >
+                            {l}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className={`private-tip ${!tipReady ? "tip-muted" : ""}`}>
+                      <div>
+                        <span>
+                          <Headphones size={15} /> PRIVATE SALES SUGGESTION <small>· DEMO AI</small>
+                        </span>
+                        <button
+                          aria-label="Replay private sample suggestion"
+                          disabled={!tipReady}
+                          onClick={() => speak(tip)}
+                        >
+                          <Volume2 size={18} />
+                        </button>
+                      </div>
+                      <p>
+                        {tipReady
+                          ? tip
+                          : phase === "CLARIFYING_ERROR"
+                            ? "Don’t commit to an uncertain number. Confirm the price with the customer first."
+                            : "Your margin-safe next move will appear here. It stays on your side of the counter."}
+                      </p>
+                    </div>
+                    {phase === "CLARIFYING_ERROR" && (
+                      <button
+                        className="button clarification"
+                        onClick={() => {
+                          clear();
+                          setLiveText("");
+                          setPhase("SPEAKING_PUBLIC");
+                        }}
+                      >
+                        <Check size={18} /> Confirm the scripted price: {money(price)}
+                      </button>
+                    )}
+                    <div className="seller-wave">
+                      <Wave small />
+                      <span>{phaseLabels[phase]}</span>
+                    </div>
+                    <div className="counter-controls">
+                      <button
+                        className="button primary"
+                        onClick={() => {
+                          if (phase === "LISTENING_SELLER" || phase === "WHISPERING_TIP") {
+                            clear();
+                            setPhase("SPEAKING_PUBLIC");
+                          } else run(scenario);
+                        }}
+                      >
+                        <Mic size={19} />
+                        {phase === "LISTENING_SELLER" || phase === "WHISPERING_TIP"
+                          ? "Share offer"
+                          : "Listen"}
+                      </button>
+                      <button
+                        className="button dark-button"
+                        onClick={() => {
+                          clear();
+                          setPhase("LISTENING_BUYER");
+                          setNotice(
+                            "Paused the sequence. Ready to listen again; choose Listen or a scenario to continue.",
+                          );
+                        }}
+                      >
+                        <Pause size={17} />
+                        Stop / Wait
+                      </button>
+                      <button className="button lock-button" disabled={!publicReady} onClick={lock}>
+                        <LockKeyhole size={17} />
+                        Lock deal
+                      </button>
+                    </div>
+                    <div className="live-tools">
+                      <button onClick={listenLive} disabled={micActive}>
+                        <Mic size={13} />
+                        {micActive ? "Microphone active…" : "Try real microphone"}
+                      </button>
+                      <button
+                        disabled={!publicReady}
+                        onClick={() => speak(publicMessage, config.buyer)}
+                      >
+                        <Volume2 size={13} />
+                        Play public sample
+                      </button>
+                    </div>
+                    <div className="seller-network">
+                      <Wifi size={12} />
+                      {online ? "Connected" : "Offline"} · scripted demo always available
+                    </div>
+                  </section>
+                </div>
+                <section className="scenarios">
+                  <button
+                    className="scenarios-toggle"
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded(!expanded)}
+                  >
+                    <span>
+                      <Play size={16} />
+                      Demo scenarios <small>Try a real counter moment</small>
+                    </span>
+                    <ChevronDown size={18} className={expanded ? "rotated" : ""} />
+                  </button>
+                  {expanded && (
+                    <div className="scenario-buttons">
+                      {scenarios.map((s, i) => (
+                        <button
+                          className={scenario === i && phase !== "IDLE" ? "active" : ""}
+                          key={s.title}
+                          onClick={() => run(i)}
+                        >
+                          <span>0{i + 1}</span>
+                          <b>{s.title}</b>
+                          <small>{s.subtitle}</small>
+                          <ArrowRight size={15} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+            {notice && (
+              <div className="notice" role="status">
+                <span>{notice}</span>
+                <button
+                  className="icon-button"
+                  aria-label="Dismiss message"
+                  onClick={() => setNotice("")}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            )}
+            <div className="counter-footnote">
+              <LockKeyhole size={13} />
+              No account. No saved conversations. Browser microphone services may process audio if
+              you opt in.<span>{config.audio} · no actual audio routing</span>
+            </div>
+          </main>
+        </div>
+      )}
+      {setup && (
+        <SetupModal
+          config={config}
+          active={page === "counter"}
+          onClose={() => setSetup(false)}
+          onStart={(s) => {
+            clear();
+            setConfig(s);
+            setSellerLanguage(s.seller);
+            setSetup(false);
+            setPage("counter");
+            setPhase("IDLE");
+            setNotice("");
+            window.scrollTo(0, 0);
+          }}
+        />
+      )}
+      {phase === "LOCKING_DEAL" && !setup && (
+        <div className="modal-backdrop">
+          <section
+            className="modal deal-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="deal-title"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setPhase("SPEAKING_PUBLIC");
+              if (e.key === "Tab") {
+                const els = e.currentTarget.querySelectorAll<HTMLElement>("button,input");
+                const a = els[0],
+                  b = els[els.length - 1];
+                if (e.shiftKey && document.activeElement === a) {
+                  e.preventDefault();
+                  b.focus();
+                } else if (!e.shiftKey && document.activeElement === b) {
+                  e.preventDefault();
+                  a.focus();
+                }
+              }
+            }}
+          >
+            <button
+              autoFocus
+              className="icon-button close-button"
+              aria-label="Cancel deal confirmation"
+              onClick={() => setPhase("SPEAKING_PUBLIC")}
+            >
+              <X />
+            </button>
+            <span className="modal-icon">
+              <LockKeyhole />
+            </span>
+            <span className="eyebrow orange">ONE LAST CHECK. BOTH SIDES.</span>
+            <h2 id="deal-title">Same price. Same promise.</h2>
+            <p>Confirm together before locking the deal.</p>
+            <div className="deal-details">
+              <div>
+                <span>Price per item</span>
+                <b>{money(price)}</b>
+              </div>
+              <label>
+                Quantity
+                <input
+                  type="number"
+                  min="1"
+                  max="99"
+                  value={quantity}
+                  onChange={(e) => {
+                    setQuantity(Math.max(1, Math.min(99, Math.round(Number(e.target.value)) || 1)));
+                    setConfirmations({ buyer: false, seller: false });
+                  }}
+                />
+              </label>
+              <div>
+                <span>Discount</span>
+                <b>{discount}%</b>
+              </div>
+              <div className="deal-total">
+                <span>Final total</span>
+                <b>{money(price * quantity)}</b>
+              </div>
+              <div>
+                <span>Return / warranty</span>
+                <b>{config.policy}</b>
+              </div>
+            </div>
+            <div className="confirm-grid">
+              {(["buyer", "seller"] as const).map((side) => (
+                <button
+                  key={side}
+                  className={`confirm-button ${confirmations[side] ? "confirmed" : ""}`}
+                  aria-pressed={confirmations[side]}
+                  onClick={() => setConfirmations((c) => ({ ...c, [side]: !c[side] }))}
+                >
+                  {confirmations[side] ? <CheckCheck /> : <Check />}
+                  <b>
+                    {side === "buyer" ? "Buyer" : "Seller"}{" "}
+                    {confirmations[side] ? "confirmed" : "confirm"}
+                  </b>
+                  <small>
+                    {side === "buyer" ? "I accept the price & terms" : "I can honour this deal"}
+                  </small>
+                </button>
+              ))}
+            </div>
+            <button
+              className="button primary full"
+              disabled={!confirmations.buyer || !confirmations.seller}
+              onClick={() => setPhase("RECEIPT_SENT")}
+            >
+              <LockKeyhole size={18} />
+              Lock deal & create demo receipt
+            </button>
+            <small className="modal-foot">
+              Both parties must confirm. This is a frontend demo, not a purchase.
+            </small>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}
