@@ -1,11 +1,11 @@
 {
-  "name": "figma-make-app",
+  "name": "bazaarvoice-counter-demo",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "format": "oxfmt"
   },
@@ -26,3 +26,5 @@
     "vite": "^8.1.7"
   }
 }
+
+

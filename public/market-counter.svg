@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">Indian retail counter at dusk</title>
+  <desc id="desc">A shopkeeper and customer share a conversation across a warmly lit shop counter.</desc>
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#34394a"/><stop offset=".62" stop-color="#5e413c"/><stop offset="1" stop-color="#211e28"/></linearGradient>
+    <linearGradient id="counter" x2="0" y2="1"><stop stop-color="#bd8050"/><stop offset=".18" stop-color="#805343"/><stop offset="1" stop-color="#302c34"/></linearGradient>
+    <radialGradient id="lamp"><stop stop-color="#fff4c5"/><stop offset=".24" stop-color="#ffc967"/><stop offset="1" stop-color="#ea6b3880"/></radialGradient>
+    <linearGradient id="seller"><stop stop-color="#6fa187"/><stop offset="1" stop-color="#305c56"/></linearGradient>
+    <linearGradient id="buyer"><stop stop-color="#8184ad"/><stop offset="1" stop-color="#454b73"/></linearGradient>
+    <pattern id="jaali" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M30 0 60 30 30 60 0 30Z M30 10 50 30 30 50 10 30Z" fill="none" stroke="#e7c987" stroke-opacity=".12" stroke-width="2"/></pattern>
+    <filter id="soft"><feGaussianBlur stdDeviation="32"/></filter>
+  </defs>
+  <rect width="1440" height="900" fill="url(#wall)"/>
+  <ellipse cx="380" cy="160" rx="290" ry="150" fill="#d79552" opacity=".14" filter="url(#soft)"/>
+  <ellipse cx="1110" cy="200" rx="260" ry="170" fill="#6d77a5" opacity=".2" filter="url(#soft)"/>
+  <rect x="60" y="100" width="1320" height="540" fill="url(#jaali)" opacity=".65"/>
+  <path d="M0 590h1440v310H0z" fill="#181a24" opacity=".42"/>
+  <g opacity=".9">
+    <path d="M202 0v173M1240 0v160" stroke="#d7b67d" stroke-opacity=".65" stroke-width="5"/>
+    <path d="M160 166q42-52 84 0v55q-42 48-84 0z" fill="url(#lamp)"/>
+    <path d="M1200 154q40-48 80 0v52q-40 42-80 0z" fill="url(#lamp)"/>
+    <circle cx="202" cy="206" r="100" fill="#f6ab4a" opacity=".12" filter="url(#soft)"/>
+    <circle cx="1240" cy="194" r="95" fill="#f6ab4a" opacity=".12" filter="url(#soft)"/>
+  </g>
+  <g transform="translate(857 140)">
+    <path d="M0 80h400M28 80V24h348v56" fill="none" stroke="#d5a967" stroke-width="9" stroke-linecap="round"/>
+    <path d="M50 65V20h47v45M120 65V10h55v55M201 65V27h56v38M282 65V15h49v50" fill="#8e5847" stroke="#d8b77c" stroke-width="5"/>
+    <path d="M50 20h47M120 10h55M201 27h56M282 15h49" stroke="#efd08c" stroke-width="7"/>
+    <rect x="40" y="90" width="340" height="10" rx="5" fill="#e2b56d" opacity=".6"/>
+  </g>
+  <g>
+    <path d="M270 510q0-162 118-162t118 162v160H270z" fill="url(#seller)"/>
+    <path d="M340 208q-17-26 4-63 26-39 76-27 48 11 56 70l-9 89q-12 46-60 48-53-1-68-49z" fill="#ca8f6d"/>
+    <path d="M330 211q-17-96 55-112 81-20 100 54l-5 33q-21-26-38-52-48 38-112 35z" fill="#292730"/>
+    <path d="M399 250q26 13 54 0" fill="none" stroke="#713f3d" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="389" cy="218" r="4" fill="#332d31"/><circle cx="440" cy="218" r="4" fill="#332d31"/>
+    <path d="M457 212q19-9 19 12t-19 19" fill="none" stroke="#ffcc61" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="478" cy="226" r="5" fill="#ffd072"/>
+  </g>
+  <g>
+    <path d="M1004 510q0-154 116-154t116 154v160h-232z" fill="url(#buyer)"/>
+    <path d="M1045 216q-8-91 72-104 84-13 99 71l-5 78q-12 44-61 48-58-3-79-51z" fill="#b77d61"/>
+    <path d="M1038 203q5-98 83-103 70-3 94 70-52-22-100-51-22 39-77 54z" fill="#302d34"/>
+    <path d="M1100 270q26 12 53-1" fill="none" stroke="#693e3c" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="1097" cy="229" r="4" fill="#332d31"/><circle cx="1148" cy="229" r="4" fill="#332d31"/>
+  </g>
+  <path d="M108 600h1224v300H108z" fill="url(#counter)"/>
+  <path d="M76 592h1288v38H76z" fill="#e1ac6d"/>
+  <path d="M130 646h1180" stroke="#d8a673" stroke-opacity=".24" stroke-width="4"/>
+  <rect x="578" y="435" width="280" height="130" rx="20" fill="#202c2d" stroke="#c7d8bd" stroke-opacity=".52" stroke-width="4"/>
+  <text x="718" y="475" fill="#c9d6c7" font-family="sans-serif" font-size="16" text-anchor="middle" letter-spacing="2">CLEAR PRICE</text>
+  <text x="718" y="528" fill="#b4e4be" font-family="sans-serif" font-size="42" font-weight="700" text-anchor="middle">₹1,080</text>
+  <path d="M479 485q78-60 153 0t154 0 155 0" fill="none" stroke="#d9c681" stroke-opacity=".9" stroke-width="4" stroke-dasharray="8 12"/>
+  <circle cx="478" cy="485" r="9" fill="#f3c36f"/><circle cx="943" cy="485" r="9" fill="#85d8b8"/>
+  <rect width="1440" height="900" fill="url(#wall)" opacity=".12"/>
+</svg>
+

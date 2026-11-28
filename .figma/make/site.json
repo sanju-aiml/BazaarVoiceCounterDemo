@@ -3,8 +3,12 @@
   "robots": {
     "index": false
   },
+  "icons": {
+    "icon": "/favicon.svg"
+  },
   "accessibility": {
     "addBypassLinks": false,
     "ignoreReducedMotion": false
   }
 }
+

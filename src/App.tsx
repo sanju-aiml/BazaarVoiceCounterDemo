@@ -27,6 +27,27 @@ import {
 import Landing from "./Landing";
 import { Logo, Wave } from "./components";
 import { languages, shops, scenarios, scenarioIntents, publicOffer, type Phase } from "./scenarios";
+import AuthScreen from "./AuthScreen";
+import { BusinessPortal, CustomerPortal } from "./Portals";
+import {
+  clearSession,
+  markDealPaid,
+  readAccounts,
+  readActiveItem,
+  readConnections,
+  readSession,
+  readStoreItems,
+  readPaidDeals,
+  saveAccount,
+  saveDeal,
+  writePendingDeal,
+  writeActiveItem,
+  type Account,
+  type BusinessAccount,
+  type CustomerAccount,
+  type DealReceipt,
+  type StoreItem,
+} from "./authStore";
 
 type Setup = {
   seller: string;
@@ -40,12 +61,13 @@ type Setup = {
 const initial: Setup = {
   seller: "Telugu",
   buyer: "Hindi",
-  shop: "Kirana/Bazaar",
+  shop: "Kirana & Groceries",
   offer: "10% off until tonight.",
   cap: 15,
   policy: "7-day exchange, no cash refund.",
   audio: "Single-device demo",
 };
+const LIST_PRICE = 1200;
 const money = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 type SpeechResult = { results: { transcript: string }[][] };
 type Recognition = {
@@ -71,6 +93,83 @@ const locales: Record<string, string> = {
   Kannada: "kn-IN",
   Marathi: "mr-IN",
 };
+
+type SellerTipTemplate = {
+  offer: (price: string, savings: string, discount: number, cap: number, capped: boolean) => string;
+  unknown: (listedPrice: string) => string;
+};
+
+const sellerTipTemplates: Record<string, SellerTipTemplate> = {
+  Telugu: {
+    offer: (price, savings, discount, cap, capped) =>
+      price + " వద్ద ఆఫర్ చేయండి; కస్టమర్ " + savings + " ఆదా చేస్తారు (" + discount + "% తగ్గింపు). " +
+      (capped ? "మీ ప్రైవేట్ పరిమితి ఈ ఆఫర్‌ను " + discount + "%కి పరిమితం చేస్తుంది." : "ఇది మీ " + cap + "% డిస్కౌంట్ పరిమితిలో ఉంది.") +
+      " తక్కువ బడ్జెట్ కావాలంటే ₹900కు వేరే ఉత్పత్తిని చూపండి; ఈ వస్తువు ధరను ₹900కు తగ్గించవద్దు.",
+    unknown: (price) =>
+      "ఆఫర్‌లో లెక్కించగల శాతం లేదు. జాబితా ధర " + price + " ఉంచండి; ₹900 బడ్జెట్‌కు వేరే ఉత్పత్తిని చూపండి.",
+  },
+  Hindi: {
+    offer: (price, savings, discount, cap, capped) =>
+      price + " की पेशकश करें; ग्राहक " + savings + " बचाएँगे (" + discount + "% छूट)। " +
+      (capped ? "आपकी निजी सीमा इस ऑफ़र को " + discount + "% तक रखती है।" : "यह आपकी " + cap + "% छूट सीमा में है।") +
+      " कम बजट हो तो ₹900 का अलग उत्पाद दिखाएँ; इस वस्तु को ₹900 तक कम न करें।",
+    unknown: (price) =>
+      "ऑफ़र में गणना योग्य प्रतिशत नहीं है। सूची मूल्य " + price + " रखें; ₹900 बजट के लिए अलग उत्पाद दिखाएँ।",
+  },
+  English: {
+    offer: (price, savings, discount, cap, capped) =>
+      "Offer " + price + "; the customer saves " + savings + " (" + discount + "% off). " +
+      (capped ? "Your private limit caps this offer at " + discount + "%." : "This is within your " + cap + "% discount limit.") +
+      " If needed, show the ₹900 alternative as a different product; do not discount this item to ₹900.",
+    unknown: (price) =>
+      "This offer has no percentage the demo can calculate. Keep the listed price at " + price + "; show a different product for a ₹900 budget.",
+  },
+  Tamil: {
+    offer: (price, savings, discount, cap, capped) =>
+      price + "க்கு வழங்குங்கள்; வாடிக்கையாளர் " + savings + " சேமிப்பார் (" + discount + "% தள்ளுபடி). " +
+      (capped ? "உங்கள் தனிப்பட்ட வரம்பு இந்தச் சலுகையை " + discount + "% ஆகக் கட்டுப்படுத்துகிறது." : "இது உங்கள் " + cap + "% தள்ளுபடி வரம்புக்குள் உள்ளது.") +
+      " குறைந்த பட்ஜெட்டிற்கு ₹900 மதிப்புள்ள வேறு பொருளைக் காட்டுங்கள்; இந்தப் பொருளின் விலையை ₹900 ஆகக் குறைக்க வேண்டாம்.",
+    unknown: (price) =>
+      "இந்தச் சலுகையில் கணக்கிடக்கூடிய சதவீதம் இல்லை. பட்டியல் விலை " + price + " ஆக வைத்திருந்து, ₹900 பட்ஜெட்டிற்கு வேறு பொருளைக் காட்டுங்கள்.",
+  },
+  Kannada: {
+    offer: (price, savings, discount, cap, capped) =>
+      price + "ಗೆ ನೀಡಿ; ಗ್ರಾಹಕರು " + savings + " ಉಳಿಸುತ್ತಾರೆ (" + discount + "% ರಿಯಾಯಿತಿ). " +
+      (capped ? "ನಿಮ್ಮ ಖಾಸಗಿ ಮಿತಿ ಈ ಕೊಡುಗೆಯನ್ನು " + discount + "%ಕ್ಕೆ ಕಟ್ಟಿಹಾಕುತ್ತದೆ." : "ಇದು ನಿಮ್ಮ " + cap + "% ರಿಯಾಯಿತಿ ಮಿತಿಯೊಳಗೆ ಇದೆ.") +
+      " ಕಡಿಮೆ ಬಜೆಟ್‌ಗೆ ₹900ರ ಬೇರೆ ಉತ್ಪನ್ನ ತೋರಿಸಿ; ಈ ವಸ್ತುವಿನ ಬೆಲೆಯನ್ನು ₹900ಕ್ಕೆ ಇಳಿಸಬೇಡಿ.",
+    unknown: (price) =>
+      "ಈ ಆಫರ್‌ನಲ್ಲಿ ಲೆಕ್ಕಿಸಬಹುದಾದ ಶೇಕಡಾವಾರು ಇಲ್ಲ. ಪಟ್ಟಿ ಬೆಲೆ " + price + " ಉಳಿಸಿ; ₹900 ಬಜೆಟ್‌ಗೆ ಬೇರೆ ಉತ್ಪನ್ನ ತೋರಿಸಿ.",
+  },
+  Marathi: {
+    offer: (price, savings, discount, cap, capped) =>
+      price + "ची ऑफर द्या; ग्राहक " + savings + " वाचवतील (" + discount + "% सूट). " +
+      (capped ? "तुमची खाजगी मर्यादा ही ऑफर " + discount + "% पर्यंत ठेवते." : "ही तुमच्या " + cap + "% सूट मर्यादेत आहे.") +
+      " कमी बजेटसाठी ₹900 चे वेगळे उत्पादन दाखवा; या वस्तूची किंमत ₹900 करू नका.",
+    unknown: (price) =>
+      "या ऑफरमध्ये मोजता येणारी टक्केवारी नाही. सूची किंमत " + price + " ठेवा; ₹900 बजेटसाठी वेगळे उत्पादन दाखवा.",
+  },
+};
+
+function buildSellerTip(
+  language: string,
+  recognized: boolean,
+  price: number,
+  savings: number,
+  discount: number,
+  requestedDiscount: number,
+  cap: number,
+  listedPrice = LIST_PRICE,
+) {
+  const template = sellerTipTemplates[language] ?? sellerTipTemplates.English;
+  if (!recognized) return template.unknown(money(listedPrice));
+  return template.offer(
+    money(price),
+    money(savings),
+    discount,
+    cap,
+    requestedDiscount > discount,
+  );
+}
 
 function SetupModal({
   config,
@@ -161,7 +260,7 @@ function SetupModal({
             </select>
           </label>
           <label>
-            Today's offer
+            Today's offer (percentage, e.g. 10% off)
             <input
               value={form.offer}
               maxLength={120}
@@ -228,10 +327,31 @@ function SetupModal({
   );
 }
 
-export default function App() {
-  const [page, setPage] = useState<"landing" | "counter">("landing");
+function CounterDemo({
+  account,
+  onConfigSaved,
+  onDealLocked,
+}: {
+  account: BusinessAccount;
+  onConfigSaved: (setup: Setup) => void;
+  onDealLocked: (deal: DealReceipt) => void;
+}) {
+  const [page, setPage] = useState<"landing" | "counter">("counter");
   const [setup, setSetup] = useState(false);
-  const [config, setConfig] = useState(initial);
+  const [config, setConfig] = useState<Setup>(() => ({
+    seller: account.sellerLanguage,
+    buyer: "Hindi",
+    shop: account.category,
+    offer: account.rules.offer,
+    cap: account.rules.discountCap,
+    policy: account.rules.policy,
+    audio: account.rules.audioMode,
+  }));
+  const [inventory, setInventory] = useState<StoreItem[]>(() => readStoreItems(account.shopCode));
+  const [selectedItem, setSelectedItem] = useState<StoreItem | undefined>(() => {
+    const active = readActiveItem(account.shopCode);
+    return inventory.find((item) => item.id === active) || inventory.find((item) => item.offerEnabled) || inventory[0];
+  });
   const [phase, setPhase] = useState<Phase>("IDLE");
   const [scenario, setScenario] = useState(0);
   const [expanded, setExpanded] = useState(true);
@@ -242,11 +362,32 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
   const [micActive, setMicActive] = useState(false);
+  const [pendingDeal, setPendingDeal] = useState<DealReceipt | null>(null);
+  const [paidDeals, setPaidDeals] = useState<string[]>(() => readPaidDeals());
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const recognition = useRef<Recognition | null>(null);
   const current = scenarios[scenario];
-  const discount = Math.min(10, config.cap);
-  const price = Math.round(1200 * (1 - discount / 100));
+  const offerMatch = config.offer.match(/(\d{1,3})\s*%/);
+  const marketPrice = selectedItem?.marketPrice ?? LIST_PRICE;
+  const regularPrice = selectedItem?.regularPrice ?? LIST_PRICE;
+  const requestedDiscount = selectedItem
+    ? selectedItem.offerEnabled && regularPrice > 0 && selectedItem.offerPrice < regularPrice
+      ? Math.max(0, Math.round(((regularPrice - selectedItem.offerPrice) / regularPrice) * 100))
+      : 0
+    : offerMatch ? Number(offerMatch[1]) : 0;
+  const configDiscount = offerMatch ? Math.min(requestedDiscount, config.cap) : 0;
+  const itemDiscount = selectedItem?.offerEnabled && regularPrice > 0 && selectedItem.offerPrice < regularPrice ? Math.min(requestedDiscount, config.cap) : 0;
+  const discount = selectedItem ? itemDiscount : configDiscount;
+  const offerRecognized = selectedItem ? selectedItem.offerEnabled : Boolean(offerMatch);
+  const costFloor = Math.round(regularPrice * (1 - config.cap / 100));
+  const price = selectedItem
+    ? selectedItem.offerEnabled && selectedItem.offerPrice < regularPrice ? Math.max(selectedItem.offerPrice, costFloor) : regularPrice
+    : Math.round(regularPrice * (1 - discount / 100));
+  const appliedDiscount = regularPrice > 0 ? Math.max(0, Math.round(((regularPrice - price) / regularPrice) * 100)) : 0;
+  const savings = marketPrice - price;
+  const offerText = selectedItem
+    ? selectedItem.offerEnabled ? `${appliedDiscount}% off · ${selectedItem.validity}` : "No item discount is active."
+    : offerMatch ? config.offer.replace(offerMatch[0], `${discount}%`) : config.offer;
   const publicReady = ["SPEAKING_PUBLIC", "LOCKING_DEAL", "RECEIPT_SENT"].includes(phase);
   const tipReady = [
     "WHISPERING_TIP",
@@ -263,7 +404,16 @@ export default function App() {
         : config.buyer === "Telugu"
           ? `మీ కోసం ప్రత్యేక ధర ${money(price)}.`
           : `Your special price: ${money(price)}.`;
-  const tip = `Offer ${money(price)}${discount ? ` (${discount}% off)` : " — the listed price"}. You’re within your ${config.cap}% discount limit.${config.cap >= 25 ? " You can also offer the ₹900 alternative." : " Or show a different product at ₹900; don’t discount this item to ₹900."}`;
+  const tip = buildSellerTip(
+    sellerLanguage,
+    offerRecognized,
+    price,
+    savings,
+    appliedDiscount,
+    requestedDiscount,
+    config.cap,
+    regularPrice,
+  );
   function clear() {
     timers.current.forEach(clearTimeout);
     timers.current = [];
@@ -283,6 +433,51 @@ export default function App() {
       window.speechSynthesis?.cancel();
     };
   }, []);
+  useEffect(() => {
+    const refreshInventory = () => {
+      const next = readStoreItems(account.shopCode);
+      setInventory(next);
+      setSelectedItem((current) => {
+        const active = readActiveItem(account.shopCode);
+        return next.find((item) => item.id === active) || next.find((item) => item.id === current?.id) || next.find((item) => item.offerEnabled) || next[0];
+      });
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (!event.key || event.key === "bazaarvoice.store-items.v1" || event.key === "bazaarvoice.active-item.v1") refreshInventory();
+      if (!event.key || event.key === "bazaarvoice.paid-deals.v1") setPaidDeals(readPaidDeals());
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("bazaarvoice:items", refreshInventory);
+    window.addEventListener("bazaarvoice:active-item", refreshInventory);
+    const onPaid = () => setPaidDeals(readPaidDeals());
+    window.addEventListener("bazaarvoice:deal-paid", onPaid);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("bazaarvoice:items", refreshInventory);
+      window.removeEventListener("bazaarvoice:active-item", refreshInventory);
+      window.removeEventListener("bazaarvoice:deal-paid", onPaid);
+    };
+  }, [account.shopCode]);
+  useEffect(() => {
+    const checkBuyerAcceptance = () => {
+      if (!pendingDeal) return;
+      try {
+        const acceptance = JSON.parse(localStorage.getItem("bazaarvoice.accepted-deal.v1") || "null") as { dealId?: string } | null;
+        if (acceptance?.dealId === pendingDeal.id) {
+          setConfirmations((current) => ({ ...current, buyer: true }));
+          setNotice("The connected customer confirmed Haan / Yes.");
+        }
+      } catch {
+        // A malformed optional cross-tab signal does not affect the manual demo confirmation.
+      }
+    };
+    window.addEventListener("storage", checkBuyerAcceptance);
+    window.addEventListener("bazaarvoice:buyer-accepted", checkBuyerAcceptance);
+    return () => {
+      window.removeEventListener("storage", checkBuyerAcceptance);
+      window.removeEventListener("bazaarvoice:buyer-accepted", checkBuyerAcceptance);
+    };
+  }, [pendingDeal]);
   useEffect(() => {
     document.body.style.overflow = setup || phase === "LOCKING_DEAL" ? "hidden" : "";
     return () => {
@@ -369,9 +564,52 @@ export default function App() {
   function lock() {
     clear();
     setConfirmations({ buyer: false, seller: false });
+    const linkedBuyer = readConnections().find((connection) => connection.shopCode === account.shopCode);
+    const demoBuyer = account.isDemo
+      ? readAccounts().find((candidate): candidate is CustomerAccount => candidate.role === "customer" && candidate.isDemo === true)
+      : undefined;
+    const deal: DealReceipt = {
+      id: `deal-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      shopCode: account.shopCode,
+      shopName: account.shopName,
+      ownerName: account.ownerName,
+      buyerName: linkedBuyer?.customerName || demoBuyer?.name || "Counter buyer",
+      buyerPhone: linkedBuyer?.customerPhone || demoBuyer?.phone || "",
+      buyerDialect: linkedBuyer?.dialect || demoBuyer?.dialect || config.buyer,
+      sellerLanguage: sellerLanguage,
+      originalPrice: regularPrice,
+      marketPrice,
+      itemName: selectedItem?.name || config.shop,
+      finalPrice: price,
+      quantity,
+      discount: appliedDiscount,
+      policy: config.policy,
+      createdAt: new Date().toISOString(),
+    };
+    setPendingDeal(deal);
+    writePendingDeal(deal);
     setPhase("LOCKING_DEAL");
   }
-  const summary = `BazaarVoice — DEMO RECEIPT\n${config.shop}\nFinal price / अंतिम कीमत: ${money(price)}\nQuantity / मात्रा: ${quantity}\nTotal / कुल: ${money(price * quantity)}\nDiscount / छूट: ${discount}%\nPolicy / नीति: ${config.policy}\nSeller language: ${config.seller} | Buyer language: ${config.buyer}\nदोनों पक्षों ने सौदे की पुष्टि की। / Both parties confirmed.\nDemo only — not a tax invoice.\nPolicy text is seller-provided; the Hindi labels are a static demo.`;
+  function commitDeal() {
+    if (pendingDeal) onDealLocked(pendingDeal);
+    setPhase("RECEIPT_SENT");
+  }
+  function simulatePayment() {
+    if (!pendingDeal) return;
+    markDealPaid(pendingDeal.id);
+    setPaidDeals(readPaidDeals());
+    const total = price * quantity;
+    const announcement = `చెల్లింపు అందింది! ${total.toLocaleString("en-IN")} రూపాయలు అందాయి. ధన్యవాదాలు!`;
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(announcement);
+      utterance.lang = "te-IN";
+      utterance.rate = 0.95;
+      window.speechSynthesis.speak(utterance);
+    }
+    setNotice(`PhonePe / UPI payment received · simulated. Telugu soundbox announced ${money(total)}.`);
+  }
+  const summary = `BazaarVoice — DEMO VOICE RECEIPT\n${account.shopName}\nItem: ${selectedItem?.name || config.shop}\nOutside market rate: ${money(marketPrice)}\nOur regular price: ${money(regularPrice)}\nFinal price / अंतिम कीमत: ${money(price)}\nQuantity / मात्रा: ${quantity}\nTotal / कुल: ${money(price * quantity)}\nDiscount / छूट: ${appliedDiscount}%\nPolicy / नीति: ${config.policy}\nSeller language: ${config.seller} | Buyer language: ${config.buyer}\nदोनों पक्षों ने सौदे की पुष्टि की। / Both parties confirmed.\nDemo only — not a tax invoice. Payment and speech are simulated.`;
   function download() {
     const url = URL.createObjectURL(new Blob([summary], { type: "text/plain;charset=utf-8" }));
     const a = document.createElement("a");
@@ -405,7 +643,7 @@ export default function App() {
                 setPhase("IDLE");
               }}
             />
-            <span className="demo-badge">INTERACTIVE FRONTEND DEMO</span>
+            <span className="demo-badge">{account.shopName} · {account.shopCode}</span>
             <button
               className="button outlined compact"
               onClick={() => {
@@ -434,10 +672,16 @@ export default function App() {
                 </h1>
                 <p>Two sides of the counter. One shared understanding.</p>
               </div>
-              <span className="network">
-                <span className={`status-dot ${online ? "" : "offline"}`} />
-                {online ? "Online" : "Offline"} · simulator always available
-              </span>
+              <div className="counter-title-actions">
+                {inventory.length > 0 && <label className="counter-item-picker">Counter item<select aria-label="Select counter item" value={selectedItem?.id || ""} onChange={(event) => {
+                  const next = inventory.find((item) => item.id === event.target.value);
+                  setSelectedItem(next);
+                  if (next) writeActiveItem(account.shopCode, next.id);
+                  setPhase("IDLE");
+                  setNotice("Counter item updated. Its public price is ready for the next conversation.");
+                }}>{inventory.map((item) => <option key={item.id} value={item.id}>{item.name} · {money(item.offerEnabled ? Math.max(item.offerPrice, Math.round(item.regularPrice * (1 - config.cap / 100))) : item.regularPrice)}</option>)}</select></label>}
+                <span className="network"><span className={`status-dot ${online ? "" : "offline"}`} />{online ? "Online" : "Offline"} · demo ready</span>
+              </div>
             </div>
             <div
               className={`phase-banner ${phase === "CLARIFYING_ERROR" ? "warning" : ""}`}
@@ -469,9 +713,10 @@ export default function App() {
                 </div>
                 <strong className="success-total">{money(price * quantity)}</strong>
                 <p>
-                  {quantity} × {money(price)} · {discount}% discount
+                  {selectedItem?.name || config.shop} · {quantity} × {money(price)} · {appliedDiscount}% off
                 </p>
                 <p className="success-policy">{config.policy}</p>
+                {pendingDeal && (paidDeals.includes(pendingDeal.id) ? <div className="payment-success"><CheckCheck size={18} /><span><b>Payment received · demo</b><small>Telugu soundbox announcement for {money(price * quantity)} played.</small></span></div> : <button className="payment-demo-button" type="button" onClick={simulatePayment}><span className="payment-demo-icon">₹</span><span><b>Simulate PhonePe / UPI payment received</b><small>Demo only · no payment is collected</small></span><ArrowRight size={17} /></button>)}
                 <div className="receipt-actions">
                   <button className="button primary" onClick={() => speak(summary)}>
                     {" "}
@@ -530,14 +775,14 @@ export default function App() {
                             : "Welcome. Let’s find your best price."}
                     </div>
                     <div className="buyer-price">
-                      {publicReady && discount > 0 && <s>₹1,200</s>}
-                      <strong>{money(publicReady ? price : 1200)}</strong>
+                      {publicReady && marketPrice > price && <s>{money(marketPrice)}</s>}
+                      <strong>{money(publicReady ? price : regularPrice)}</strong>
                       <span>per item · inclusive demo price</span>
                     </div>
-                    {publicReady && discount > 0 && (
+                    {publicReady && appliedDiscount > 0 && (
                       <span className="discount-pill">
                         <Tag size={14} />
-                        {discount}% off · Save {money(1200 - price)}
+                        {appliedDiscount}% off · Save {money(Math.max(0, savings))}
                       </span>
                     )}
                     <div className="public-message" lang={locales[config.buyer]}>
@@ -560,7 +805,7 @@ export default function App() {
                           <Tag size={21} />
                           <span>
                             <b>Today’s store offer</b>
-                            <small>{config.offer} Final deal price shown above.</small>
+                            <small>{offerText} Final deal price shown above.</small>
                           </span>
                         </div>
                       )}
@@ -617,7 +862,7 @@ export default function App() {
                                     .split("₹1,080")
                                     .join(money(price))
                                     .split("10%")
-                                    .join(`${discount}%`)}
+                                    .join(`${appliedDiscount}%`)}
                       </p>
                       <div className="language-chips" aria-label="Intent language">
                         {[...new Set([config.seller, "Hindi", "English"])].map((l) => (
@@ -639,7 +884,7 @@ export default function App() {
                         <button
                           aria-label="Replay private sample suggestion"
                           disabled={!tipReady}
-                          onClick={() => speak(tip)}
+                          onClick={() => speak(tip, sellerLanguage)}
                         >
                           <Volume2 size={18} />
                         </button>
@@ -765,7 +1010,7 @@ export default function App() {
             )}
             <div className="counter-footnote">
               <LockKeyhole size={13} />
-              No account. No saved conversations. Browser microphone services may process audio if
+              Shop rules and receipts are stored in this browser for the frontend demo. Browser microphone services may process audio if
               you opt in.<span>{config.audio} · no actual audio routing</span>
             </div>
           </main>
@@ -779,6 +1024,7 @@ export default function App() {
           onStart={(s) => {
             clear();
             setConfig(s);
+            onConfigSaved(s);
             setSellerLanguage(s.seller);
             setSetup(false);
             setPage("counter");
@@ -845,7 +1091,7 @@ export default function App() {
               </label>
               <div>
                 <span>Discount</span>
-                <b>{discount}%</b>
+                <b>{appliedDiscount}%</b>
               </div>
               <div className="deal-total">
                 <span>Final total</span>
@@ -878,7 +1124,7 @@ export default function App() {
             <button
               className="button primary full"
               disabled={!confirmations.buyer || !confirmations.seller}
-              onClick={() => setPhase("RECEIPT_SENT")}
+              onClick={commitDeal}
             >
               <LockKeyhole size={18} />
               Lock deal & create demo receipt
@@ -892,3 +1138,58 @@ export default function App() {
     </>
   );
 }
+
+export default function App() {
+  const [account, setAccount] = useState<Account | null>(() => readSession());
+
+  function leavePortal() {
+    clearSession();
+    setAccount(null);
+  }
+
+  if (!account) return <AuthScreen onEnter={setAccount} />;
+
+  if (account.role === "customer") {
+    return <CustomerPortal account={account} onLogout={leavePortal} onSwitchRole={leavePortal} />;
+  }
+
+  const business = account as BusinessAccount;
+  function persistCounterSetup(setup: Setup) {
+    const updated: BusinessAccount = {
+      ...business,
+      sellerLanguage: setup.seller,
+      category: setup.shop,
+      rules: {
+        offer: setup.offer,
+        discountCap: setup.cap,
+        policy: setup.policy,
+        audioMode: setup.audio === "Dual-channel preview" ? "Dual-channel preview" : "Single-device demo",
+      },
+    };
+    saveAccount(updated);
+    setAccount(updated);
+  }
+
+  function persistDeal(deal: DealReceipt) {
+    saveDeal(deal);
+  }
+
+  return (
+    <BusinessPortal
+      key={business.id}
+      account={business}
+      onAccountChange={setAccount}
+      onLogout={leavePortal}
+      onSwitchRole={leavePortal}
+    >
+      <CounterDemo
+        key={business.id}
+        account={business}
+        onConfigSaved={persistCounterSetup}
+        onDealLocked={persistDeal}
+      />
+    </BusinessPortal>
+  );
+}
+
+

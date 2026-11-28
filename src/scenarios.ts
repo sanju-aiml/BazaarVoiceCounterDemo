@@ -9,7 +9,16 @@ export type Phase =
   | "LOCKING_DEAL"
   | "RECEIPT_SENT";
 export const languages = ["Telugu", "Hindi", "English", "Tamil", "Kannada", "Marathi"];
-export const shops = ["Kirana/Bazaar", "Jewelry", "Clothing", "Electronics", "Pharmacy"];
+export const shops = [
+  "Kirana & Groceries",
+  "Clothing & Textiles",
+  "Electronics & Mobile Accessories",
+  "Pharmacy & Medical Store",
+  "Bakery, Sweets & Dairy",
+  "Footwear & Bags",
+  "Hardware & Electricals",
+  "Gold, Silver & Ornaments",
+];
 export const scenarios = [
   {
     title: "Price objection",
@@ -107,3 +116,5 @@ export const scenarioIntents: Record<string, string[]> = {
     "ग्राहकाने किंमत मान्य केली आहे आणि अंतिम अटींची खात्री करायची आहे.",
   ],
 };
+
+
