@@ -19,7 +19,7 @@ pnpm build
 
 Open **Try the demo**, configure the counter, then select a scenario or press **Listen**. The price-objection scenario moves from listening to a polite intent, a private suggestion, and the seller's turn. **Share offer** publishes only the offer to the buyer panel. Uncertain scenarios require an explicit price confirmation. **Stop / Wait** cancels pending transitions.
 
-The private discount cap clamps the suggested discount. The ₹900 alternative is a different product, not an unauthorized discount. Locking requires separate buyer and seller confirmations, then a final lock action. Change quantity to reset both confirmations.
+A numeric percentage in Today’s offer drives the demo price and is clamped by the seller’s private discount cap; the buyer sees only the applied offer. Offer text without a percentage stays display-only. Seller tips are scripted in all six demo languages. The ₹900 alternative is a different product, not an unauthorized discount. Locking requires separate buyer and seller confirmations, then a final lock action. Change quantity to reset both confirmations.
 
 ## Demo boundaries
 
