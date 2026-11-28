@@ -25,6 +25,8 @@ docker compose up
 
 Open [http://localhost:3000](http://localhost:3000). Compose builds a static frontend image; no `.env`, secrets, database, or external service is required. The runtime illustration, styles, and typefaces are local. Stop with `Ctrl+C` (or `docker compose down`).
 
+The illustrated end-to-end portal flow is available at [http://localhost:3000/bazaarvoice-role-flow.html](http://localhost:3000/bazaarvoice-role-flow.html) and ships as a local static page.
+
 ## Demo access
 
 The login screen always provides one-click access for both roles:
