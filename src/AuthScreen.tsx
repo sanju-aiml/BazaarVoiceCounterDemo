@@ -8,6 +8,7 @@ import {
   readAccounts,
   saveAccount,
   writeSession,
+  retailCategories,
   type Account,
   type BusinessAccount,
   type CustomerAccount,
@@ -15,7 +16,7 @@ import {
 } from "./authStore";
 import { Logo } from "./components";
 
-const shopCategories = ["Kirana / Bazaar", "Jewelry", "Clothing", "Electronics", "Pharmacy"];
+const shopCategories = retailCategories.map((category) => category.id);
 const sellerLanguages = ["తెలుగు Telugu", "हिन्दी Hindi", "தமிழ் Tamil", "मराठी Marathi", "ಕನ್ನಡ Kannada", "বাংলা Bengali"];
 const dialects = ["भोजपुरी Bhojpuri", "मैथिली Maithili", "हिन्दी Hindi", "தமிழ் Tamil", "मराठी Marathi", "తెలుగు Telugu"];
 
@@ -202,7 +203,7 @@ export default function AuthScreen({ onEnter }: { onEnter: (account: Account) =>
 
                 <form className="auth-form" onSubmit={submit} key={`${role}-${mode}`}>
                   {mode === "register" && role === "business" && <>
-                    <label className="auth-field"><span>Shop name</span><input required value={form.shopName} onChange={(e) => update("shopName", e.target.value)} placeholder="Sri Lakshmi Retail & Jewels" autoComplete="organization" /></label>
+                    <label className="auth-field"><span>Shop name</span><input required value={form.shopName} onChange={(e) => update("shopName", e.target.value)} placeholder="Sri Lakshmi General & Retail Mart" autoComplete="organization" /></label>
                     <label className="auth-field"><span>Owner name</span><input required value={form.ownerName} onChange={(e) => update("ownerName", e.target.value)} placeholder="Your name" autoComplete="name" /></label>
                   </>}
                   {mode === "register" && role === "customer" && <label className="auth-field"><span>Your name</span><input required value={form.customerName} onChange={(e) => update("customerName", e.target.value)} placeholder="Your name" autoComplete="name" /></label>}
