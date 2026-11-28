@@ -46,6 +46,7 @@ const initial: Setup = {
   policy: "7-day exchange, no cash refund.",
   audio: "Single-device demo",
 };
+const LIST_PRICE = 1200;
 const money = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 type SpeechResult = { results: { transcript: string }[][] };
 type Recognition = {
@@ -71,6 +72,82 @@ const locales: Record<string, string> = {
   Kannada: "kn-IN",
   Marathi: "mr-IN",
 };
+
+type SellerTipTemplate = {
+  offer: (price: string, savings: string, discount: number, cap: number, capped: boolean) => string;
+  unknown: (listedPrice: string) => string;
+};
+
+const sellerTipTemplates: Record<string, SellerTipTemplate> = {
+  Telugu: {
+    offer: (price, savings, discount, cap, capped) =>
+      price + " వద్ద ఆఫర్ చేయండి; కస్టమర్ " + savings + " ఆదా చేస్తారు (" + discount + "% తగ్గింపు). " +
+      (capped ? "మీ ప్రైవేట్ పరిమితి ఈ ఆఫర్‌ను " + discount + "%కి పరిమితం చేస్తుంది." : "ఇది మీ " + cap + "% డిస్కౌంట్ పరిమితిలో ఉంది.") +
+      " తక్కువ బడ్జెట్ కావాలంటే ₹900కు వేరే ఉత్పత్తిని చూపండి; ఈ వస్తువు ధరను ₹900కు తగ్గించవద్దు.",
+    unknown: (price) =>
+      "ఆఫర్‌లో లెక్కించగల శాతం లేదు. జాబితా ధర " + price + " ఉంచండి; ₹900 బడ్జెట్‌కు వేరే ఉత్పత్తిని చూపండి.",
+  },
+  Hindi: {
+    offer: (price, savings, discount, cap, capped) =>
+      price + " की पेशकश करें; ग्राहक " + savings + " बचाएँगे (" + discount + "% छूट)। " +
+      (capped ? "आपकी निजी सीमा इस ऑफ़र को " + discount + "% तक रखती है।" : "यह आपकी " + cap + "% छूट सीमा में है।") +
+      " कम बजट हो तो ₹900 का अलग उत्पाद दिखाएँ; इस वस्तु को ₹900 तक कम न करें।",
+    unknown: (price) =>
+      "ऑफ़र में गणना योग्य प्रतिशत नहीं है। सूची मूल्य " + price + " रखें; ₹900 बजट के लिए अलग उत्पाद दिखाएँ।",
+  },
+  English: {
+    offer: (price, savings, discount, cap, capped) =>
+      "Offer " + price + "; the customer saves " + savings + " (" + discount + "% off). " +
+      (capped ? "Your private limit caps this offer at " + discount + "%." : "This is within your " + cap + "% discount limit.") +
+      " If needed, show the ₹900 alternative as a different product; do not discount this item to ₹900.",
+    unknown: (price) =>
+      "This offer has no percentage the demo can calculate. Keep the listed price at " + price + "; show a different product for a ₹900 budget.",
+  },
+  Tamil: {
+    offer: (price, savings, discount, cap, capped) =>
+      price + "க்கு வழங்குங்கள்; வாடிக்கையாளர் " + savings + " சேமிப்பார் (" + discount + "% தள்ளுபடி). " +
+      (capped ? "உங்கள் தனிப்பட்ட வரம்பு இந்தச் சலுகையை " + discount + "% ஆகக் கட்டுப்படுத்துகிறது." : "இது உங்கள் " + cap + "% தள்ளுபடி வரம்புக்குள் உள்ளது.") +
+      " குறைந்த பட்ஜெட்டிற்கு ₹900 மதிப்புள்ள வேறு பொருளைக் காட்டுங்கள்; இந்தப் பொருளின் விலையை ₹900 ஆகக் குறைக்க வேண்டாம்.",
+    unknown: (price) =>
+      "இந்தச் சலுகையில் கணக்கிடக்கூடிய சதவீதம் இல்லை. பட்டியல் விலை " + price + " ஆக வைத்திருந்து, ₹900 பட்ஜெட்டிற்கு வேறு பொருளைக் காட்டுங்கள்.",
+  },
+  Kannada: {
+    offer: (price, savings, discount, cap, capped) =>
+      price + "ಗೆ ನೀಡಿ; ಗ್ರಾಹಕರು " + savings + " ಉಳಿಸುತ್ತಾರೆ (" + discount + "% ರಿಯಾಯಿತಿ). " +
+      (capped ? "ನಿಮ್ಮ ಖಾಸಗಿ ಮಿತಿ ಈ ಕೊಡುಗೆಯನ್ನು " + discount + "%ಕ್ಕೆ ಕಟ್ಟಿಹಾಕುತ್ತದೆ." : "ಇದು ನಿಮ್ಮ " + cap + "% ರಿಯಾಯಿತಿ ಮಿತಿಯೊಳಗೆ ಇದೆ.") +
+      " ಕಡಿಮೆ ಬಜೆಟ್‌ಗೆ ₹900ರ ಬೇರೆ ಉತ್ಪನ್ನ ತೋರಿಸಿ; ಈ ವಸ್ತುವಿನ ಬೆಲೆಯನ್ನು ₹900ಕ್ಕೆ ಇಳಿಸಬೇಡಿ.",
+    unknown: (price) =>
+      "ಈ ಆಫರ್‌ನಲ್ಲಿ ಲೆಕ್ಕಿಸಬಹುದಾದ ಶೇಕಡಾವಾರು ಇಲ್ಲ. ಪಟ್ಟಿ ಬೆಲೆ " + price + " ಉಳಿಸಿ; ₹900 ಬಜೆಟ್‌ಗೆ ಬೇರೆ ಉತ್ಪನ್ನ ತೋರಿಸಿ.",
+  },
+  Marathi: {
+    offer: (price, savings, discount, cap, capped) =>
+      price + "ची ऑफर द्या; ग्राहक " + savings + " वाचवतील (" + discount + "% सूट). " +
+      (capped ? "तुमची खाजगी मर्यादा ही ऑफर " + discount + "% पर्यंत ठेवते." : "ही तुमच्या " + cap + "% सूट मर्यादेत आहे.") +
+      " कमी बजेटसाठी ₹900 चे वेगळे उत्पादन दाखवा; या वस्तूची किंमत ₹900 करू नका.",
+    unknown: (price) =>
+      "या ऑफरमध्ये मोजता येणारी टक्केवारी नाही. सूची किंमत " + price + " ठेवा; ₹900 बजेटसाठी वेगळे उत्पादन दाखवा.",
+  },
+};
+
+function buildSellerTip(
+  language: string,
+  recognized: boolean,
+  price: number,
+  savings: number,
+  discount: number,
+  requestedDiscount: number,
+  cap: number,
+) {
+  const template = sellerTipTemplates[language] ?? sellerTipTemplates.English;
+  if (!recognized) return template.unknown(money(LIST_PRICE));
+  return template.offer(
+    money(price),
+    money(savings),
+    discount,
+    cap,
+    requestedDiscount > discount,
+  );
+}
 
 function SetupModal({
   config,
@@ -161,7 +238,7 @@ function SetupModal({
             </select>
           </label>
           <label>
-            Today's offer
+            Today's offer (percentage, e.g. 10% off)
             <input
               value={form.offer}
               maxLength={120}
@@ -245,8 +322,14 @@ export default function App() {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const recognition = useRef<Recognition | null>(null);
   const current = scenarios[scenario];
-  const discount = Math.min(10, config.cap);
-  const price = Math.round(1200 * (1 - discount / 100));
+  const offerMatch = config.offer.match(/(\d{1,3})\s*%/);
+  const requestedDiscount = offerMatch ? Number(offerMatch[1]) : 0;
+  const discount = offerMatch ? Math.min(requestedDiscount, config.cap) : 0;
+  const price = Math.round(LIST_PRICE * (1 - discount / 100));
+  const savings = LIST_PRICE - price;
+  const offerText = offerMatch
+    ? config.offer.replace(offerMatch[0], `${discount}%`)
+    : config.offer;
   const publicReady = ["SPEAKING_PUBLIC", "LOCKING_DEAL", "RECEIPT_SENT"].includes(phase);
   const tipReady = [
     "WHISPERING_TIP",
@@ -263,7 +346,15 @@ export default function App() {
         : config.buyer === "Telugu"
           ? `మీ కోసం ప్రత్యేక ధర ${money(price)}.`
           : `Your special price: ${money(price)}.`;
-  const tip = `Offer ${money(price)}${discount ? ` (${discount}% off)` : " — the listed price"}. You’re within your ${config.cap}% discount limit.${config.cap >= 25 ? " You can also offer the ₹900 alternative." : " Or show a different product at ₹900; don’t discount this item to ₹900."}`;
+  const tip = buildSellerTip(
+    sellerLanguage,
+    Boolean(offerMatch),
+    price,
+    savings,
+    discount,
+    requestedDiscount,
+    config.cap,
+  );
   function clear() {
     timers.current.forEach(clearTimeout);
     timers.current = [];
@@ -530,14 +621,14 @@ export default function App() {
                             : "Welcome. Let’s find your best price."}
                     </div>
                     <div className="buyer-price">
-                      {publicReady && discount > 0 && <s>₹1,200</s>}
-                      <strong>{money(publicReady ? price : 1200)}</strong>
+                      {publicReady && discount > 0 && <s>{money(LIST_PRICE)}</s>}
+                      <strong>{money(publicReady ? price : LIST_PRICE)}</strong>
                       <span>per item · inclusive demo price</span>
                     </div>
                     {publicReady && discount > 0 && (
                       <span className="discount-pill">
                         <Tag size={14} />
-                        {discount}% off · Save {money(1200 - price)}
+                        {discount}% off · Save {money(savings)}
                       </span>
                     )}
                     <div className="public-message" lang={locales[config.buyer]}>
@@ -560,7 +651,7 @@ export default function App() {
                           <Tag size={21} />
                           <span>
                             <b>Today’s store offer</b>
-                            <small>{config.offer} Final deal price shown above.</small>
+                            <small>{offerText} Final deal price shown above.</small>
                           </span>
                         </div>
                       )}
@@ -639,7 +730,7 @@ export default function App() {
                         <button
                           aria-label="Replay private sample suggestion"
                           disabled={!tipReady}
-                          onClick={() => speak(tip)}
+                          onClick={() => speak(tip, sellerLanguage)}
                         >
                           <Volume2 size={18} />
                         </button>
